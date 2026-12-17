@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426">
+<meta name="description" content="Xolid AI — shaxsiy ovozli yordamchi prototipi">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Xolid AI</title>
+<style>
+:root{color-scheme:dark;--bg:#06101f;--panel:#0d1d33;--line:#1c3b5e;--blue:#55c7ff;--muted:#9db4ca}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#12375b 0,#071426 42%,#030914 100%);color:#eef7ff;font:16px system-ui,-apple-system,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,560px);padding:22px 18px 32px;display:flex;flex-direction:column;gap:18px}
+header{text-align:center;padding-top:10px}h1{letter-spacing:.22em;font-size:27px;margin:8px 0 4px} .sub{color:var(--muted);font-size:12px;letter-spacing:.16em}
+.orb-wrap{display:grid;place-items:center;padding:14px 0}
+.orb{width:164px;height:164px;border-radius:50%;border:1px solid #5bcfff88;background:radial-gradient(circle at 35% 30%,#d8f7ff 0,#49b9ef 8%,#12619c 28%,#092849 58%,#061426 72%);box-shadow:0 0 25px #3cbcff88,0 0 75px #187dc966,inset 0 0 25px #a5eaff55;position:relative;animation:pulse 3s ease-in-out infinite}
+.orb:before,.orb:after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1px solid #55c7ff55;transform:rotateX(68deg)}
+.orb:after{inset:-24px;transform:rotateY(68deg) rotateX(18deg);border-color:#55c7ff33}
+@keyframes pulse{50%{filter:brightness(1.25);box-shadow:0 0 35px #3cbcffaa,0 0 95px #187dc988}}
+.status{text-align:center;color:var(--muted);font-size:13px}
+.panel{background:#0b1b2edb;border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:0 12px 35px #0004}
+#log{min-height:115px;max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 12px;border-radius:13px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{background:#102d49;border:1px solid #245277}.user{background:#123d59;border:1px solid #28668d;align-self:flex-end;max-width:90%}
+.controls{display:flex;gap:9px}.controls input{min-width:0;flex:1;background:#061426;border:1px solid #285071;border-radius:12px;color:white;padding:13px;font:inherit}
+button{border:1px solid #4baee0;background:#123b5c;color:#fff;border-radius:12px;padding:12px 15px;font:inherit;font-weight:650}
+button:active{transform:scale(.98)}#mic{width:100%;padding:15px;background:linear-gradient(100deg,#125b8a,#1679a5);font-size:16px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+footer{text-align:center;color:#7793ad;font-size:11px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="sub">PERSONAL ANDROID ASSISTANT</div><h1>XOLID AI</h1><div class="sub">O‘ZBEKCHA • OVOZLI YORDAMCHI</div></header>
+<div class="orb-wrap"><div class="orb" aria-label="Xolid AI belgisi"></div></div>
+<div class="status" id="status">Tayyor. Xolid bilan suhbatni boshlang.</div>
+<section class="panel"><div class="row"><strong>Suhbat</strong><span class="small" id="net">Aloqa tekshirilmoqda…</span></div><div id="log" aria-live="polite"><div class="msg bot">Assalomu alaykum! Men Xolidman. Hozircha sinov nusxasiman. Ismimni so‘rashing yoki oddiy buyruq berishing mumkin.</div></div></section>
+<section class="panel">
+<div class="controls"><input id="input" placeholder="Xolidga xabar yoz…" autocomplete="off"><button id="send">Yuborish</button></div>
+<div style="height:10px"></div><button id="mic">🎙️ Gapirish</button>
+<div class="small" style="margin-top:10px">Mikrofon uchun ruxsat so‘ralishi mumkin. Ovoz tanlash telefoningdagi mavjud ovozlarga bog‘liq. Bu prototip hali internetdagi AI xizmatiga ulanmagan.</div>
+</section>
+<section class="panel small">
+<div class="row"><strong>Holat</strong><span id="mode">Mahalliy sinov rejimi</span></div>
+<p>Internet bo‘lmasa ham oddiy tayyor buyruqlar ishlaydi. To‘liq AI suhbatini ulash uchun keyin xavfsiz server kerak bo‘ladi; maxfiy API kalitini bu sahifaga yozmang.</p>
+</section>
+<footer>XOLID AI · Dastlabki prototip</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const log=$('log');
+function add(text,who='bot'){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function setStatus(t){$('status').textContent=t;}
+function chooseVoice(){
+ const voices=speechSynthesis.getVoices();
+ // Prefer Uzbek if installed; otherwise a male-sounding English/Russian voice where identifiable.
+ return voices.find(v=>/^uz/i.test(v.lang)) ||
+        voices.find(v=>/male|man|david|mark|alex|george/i.test(v.name) && /ru|en/i.test(v.lang)) ||
+        voices.find(v=>/ru/i.test(v.lang)) || voices[0];
+}
+function speak(text){
+ if(!('speechSynthesis' in window)) return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);u.lang='uz-UZ';
+ const v=chooseVoice();if(v)u.voice=v;
+ u.rate=.94;u.pitch=.88;speechSynthesis.speak(u);
+}
+function reply(q){
+ const s=q.toLowerCase().trim();
+ if(/isming|kimsan|kimliging/.test(s)) return 'Mening ismim Xolid. Men sening shaxsiy yordamching bo‘lish uchun yaratilayotgan sinov nusxasiman.';
+ if(/salom|assalomu/.test(s)) return 'Va alaykum assalom! Men Xolidman. Qanday yordam beray?';
+ if(/soat|vaqt/.test(s)) return 'Telefoningdagi hozirgi vaqt: '+new Date().toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit'})+'.';
+ if(/sana|bugun/.test(s)) return 'Bugungi sana: '+new Date().toLocaleDateString('uz-UZ')+'.';
+ if(/rahmat/.test(s)) return 'Arzimaydi. Yordam berishga tayyorman.';
+ if(/yordam/.test(s)) return 'Hozircha salomlashish, ismimni aytish, sana va vaqtni aytish kabi oddiy buyruqlarni bajaraman.';
+ if(!navigator.onLine) return 'Hozir internet yo‘q. Men oflayn sinov rejimidaman va bu savolga hali mahalliy AI javobi ulangan emas.';
+ return 'Xabaringni oldim. Men hali to‘liq AI xizmatiga ulanmaganman. Keyingi bosqichda xavfsiz AI serverini ulaymiz.';
+}
+function send(text){
+ const q=(text??$('input').value).trim();if(!q)return;
+ $('input').value='';add(q,'user');const a=reply(q);setTimeout(()=>{add(a);speak(a);},250);
+}
+$('send').addEventListener('click',()=>send());
+$('input').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+$('net').textContent=navigator.onLine?'Internet mavjud':'Oflayn';
+$('mode').textContent=navigator.onLine?'Sinov rejimi · internet bor':'Oflayn sinov rejimi';
+window.addEventListener('online',()=>{$('net').textContent='Internet mavjud';$('mode').textContent='Sinov rejimi · internet bor';});
+window.addEventListener('offline',()=>{$('net').textContent='Oflayn';$('mode').textContent='Oflayn sinov rejimi';});
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('mic').addEventListener('click',()=>{
+ if(!SpeechRecognition){setStatus('Bu Chrome versiyasida ovoz bilan matnga aylantirish qo‘llab-quvvatlanmadi. Xabar yozib ko‘r.');return;}
+ const r=new SpeechRecognition();r.lang='uz-UZ';r.interimResults=false;r.maxAlternatives=1;
+ r.onstart=()=>setStatus('Tinglayapman…');
+ r.onerror=e=>setStatus('Mikrofon xatosi: '+e.error+'. Ruxsatlarni tekshir.');
+ r.onend=()=>{if($('status').textContent==='Tinglayapman…')setStatus('Tinglash tugadi.');};
+ r.onresult=e=>{const t=e.results[0][0].transcript;setStatus('Eshitildi: '+t);send(t);};
+ try{r.start();}catch(e){setStatus('Mikrofonni qayta bosib ko‘r.');}
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
